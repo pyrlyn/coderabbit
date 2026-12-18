@@ -1,0 +1,59 @@
+---
+title: Build and test
+tags:
+  - coderabbit
+  - guide
+---
+
+# Build and test
+
+Nothing is built. The repository has two Python scripts and two workflows.
+
+## Tools
+
+| Tool | Used for |
+| --- | --- |
+| Python 3 | Both scripts. `sync.py` uses only the standard library. |
+| `pyyaml` 6.0.3, `jsonschema` 4.25.1 | `validate.py`. The versions are the ones the `validate` workflow installs. |
+| `gh` CLI | `sync.py` calls `gh pr merge` to enable auto-merge. |
+
+## Validating the configuration
+
+The commands the `validate` workflow runs, from the repository root:
+
+```bash
+python3 -m pip install --quiet pyyaml==6.0.3 jsonschema==4.25.1
+python3 scripts/validate.py
+```
+
+The script needs network access to download CodeRabbit's schema. It prints `OK` and exits with
+status 0 when the file passes. See [[Architecture#Validator]] for what it checks.
+
+## Running the sync
+
+> [!warning]
+> `scripts/sync.py` writes to every repository of the organization: it deletes files on default
+> branches and opens pull requests. It is meant to run in the `sync` workflow.
+
+The workflow runs:
+
+```bash
+python3 scripts/sync.py
+```
+
+with `GH_TOKEN` set from the secret `CODERABBIT_SYNC_TOKEN`. The script also reads `ORG`
+(default `pyrlyn`) and `GITHUB_REPOSITORY`, which tells it the name of this repository so that it
+skips itself.
+
+The README describes the token: a fine-grained personal access token or GitHub App token on the
+organization, for all repositories, with Contents read and write, Pull requests read and write
+and Metadata read. A classic token needs the `repo` scope.
+
+## CI
+
+| Workflow | Triggers | Job |
+| --- | --- | --- |
+| [validate](../.github/workflows/validate.yml) | Push to `main`, pull request to `main`, manual | Installs the two Python packages and runs `scripts/validate.py`. Timeout 10 minutes. |
+| [sync](../.github/workflows/sync.yml) | Push to `main` touching `.coderabbit.yaml`, `scripts/sync.py` or the workflow; daily at 04:41 UTC; manual | Runs `scripts/sync.py`. Timeout 20 minutes. |
+
+There are no unit tests for the scripts.
