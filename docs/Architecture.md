@@ -62,10 +62,16 @@ not archived, except this repository and the names in `EXCLUDE` (currently `rtok
 4. Otherwise point the branch `chore/sync-coderabbit-config` at the head of the default branch
    (creating it, or force-moving it if it exists), apply the pending deletions and write the
    central `.coderabbit.yaml` on that branch.
-5. If a pull request from that branch is already open, it is left as updated. If not, open one
-   titled `chore: sync central CodeRabbit config` and enable squash auto-merge with
+5. If a pull request from that branch is still open, the script reports it as updated. If not,
+   open one titled `chore: sync central CodeRabbit config` and enable squash auto-merge with
    `gh pr merge --auto --squash`. When auto-merge cannot be enabled, the reason is logged and the
    pull request stays open.
+
+> [!warning]
+> A sync pull request that is still open at the next run does not survive step 4. Force-moving
+> the branch to the head of the default branch leaves the pull request with no commits, and
+> GitHub closes it; the script then opens a new one. A repository whose sync pull request is not
+> merged therefore gets a fresh pull request on every run.
 
 **Failure handling.** An error in one repository is printed as an error annotation and the run
 continues with the next repository. The script exits with status 1 if any repository failed.
