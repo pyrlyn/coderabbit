@@ -7,7 +7,7 @@ tags:
 
 # Build and test
 
-Nothing is built. The repository has two Python scripts and two workflows.
+Nothing is built. The repository has two Python scripts and three workflows.
 
 ## Tools
 
@@ -55,5 +55,8 @@ and Metadata read. A classic token needs the `repo` scope.
 | --- | --- | --- |
 | [validate](../.github/workflows/validate.yml) | Push to `main`, pull request to `main`, manual | Installs the two Python packages and runs `scripts/validate.py`. Timeout 10 minutes. |
 | [sync](../.github/workflows/sync.yml) | Push to `main` touching `.coderabbit.yaml`, `scripts/sync.py` or the workflow; daily at 04:41 UTC; manual | Runs `scripts/sync.py`. Timeout 20 minutes. |
+| [SonarCloud](../.github/workflows/sonarcloud.yml) | Push to `main`, same-repository non-Dependabot pull request to `main`, manual | Static analysis of the Python utilities and workflow/configuration YAML; uses the organization's `SONAR_TOKEN`. |
 
-There are no unit tests for the scripts.
+No test coverage report is supplied because there are no unit tests for the scripts. The
+SonarCloud project uses CI-based analysis (Automatic Analysis must be disabled). Fork PRs
+do not receive the token; normal validation remains independent of the scan.
