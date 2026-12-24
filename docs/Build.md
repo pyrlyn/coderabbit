@@ -53,10 +53,13 @@ and Metadata read. A classic token needs the `repo` scope.
 
 | Workflow | Triggers | Job |
 | --- | --- | --- |
-| [validate](../.github/workflows/validate.yml) | Push to `main`, pull request to `main`, manual | Installs the two Python packages and runs `scripts/validate.py`. Timeout 10 minutes. |
+| [validate](../.github/workflows/validate.yml) | Push to `main`, pull request to `main` (once), manual | Installs the two Python packages and runs `scripts/validate.py`. Timeout 10 minutes. |
 | [sync](../.github/workflows/sync.yml) | Push to `main` touching `.coderabbit.yaml`, `scripts/sync.py` or the workflow; daily at 04:41 UTC; manual | Runs `scripts/sync.py`. Timeout 20 minutes. |
-| [SonarCloud](../.github/workflows/sonarcloud.yml) | Push to `main`, same-repository non-Dependabot pull request to `main`, manual | Static analysis of the Python utilities and workflow/configuration YAML; uses the organization's `SONAR_TOKEN`. |
+| [SonarCloud](../.github/workflows/sonarcloud.yml) | Called by `validate` after its check passed, except for forks and Dependabot; manual | Static analysis of the Python utilities and workflow/configuration YAML; uses the organization's `SONAR_TOKEN`. |
+
+A pull request starts `validate` once, when it is opened or marked ready for review. Drafts and
+later pushes start nothing; comment `/ci` on the pull request to run it for the last commit.
 
 No test coverage report is supplied because there are no unit tests for the scripts. The
 SonarCloud project uses CI-based analysis (Automatic Analysis must be disabled). Fork PRs
-do not receive the token; normal validation remains independent of the scan.
+do not receive the token; the `validate` job runs before the scan and does not depend on it.

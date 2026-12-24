@@ -1,21 +1,29 @@
+# Validates .coderabbit.yaml against the CodeRabbit schema and asserts quiet mode.
+#
+# Order: `validate`, then the SonarCloud scan (sonarcloud.yml), which runs only if it passed.
+# A pull request starts this once, when it is opened or marked ready for review; drafts and later
+# pushes start nothing. Comment `/ci` or `run ci` on the pull request to run it for the last commit
+# (ci-command.yml). GitHub does not count such a run on the pull request, so `manual-result` copies
+# its result to the commit.
 name: validate
 
-# Validates .coderabbit.yaml against the CodeRabbit schema and asserts quiet mode.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: validate-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: validate-${{ github.event_name == 'push' && github.ref || github.event.pull_request.head.label || format('{0}:{1}', github.repository_owner, github.ref_name) }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   validate:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -26,3 +34,21 @@ jobs:
           persist-credentials: false
       - run: python3 -m pip install --quiet pyyaml==6.0.3 jsonschema==4.25.1
       - run: python3 scripts/validate.py
+
+  sonar:
+    needs: [validate]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/sonarcloud.yml
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  manual-result:
+    name: manual result
+    needs: [validate, sonar]
+    if: always() && github.event_name == 'workflow_dispatch'
+    permissions:
+      statuses: write
+    uses: pyrlyn/ci/.github/workflows/ci-report.yml@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
+    with:
+      needs: ${{ toJSON(needs) }}

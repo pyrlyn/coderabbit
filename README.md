@@ -15,7 +15,8 @@ The CodeRabbit GitHub App must have access to this repository.
 - `validate` (push/PR): checks `.coderabbit.yaml` against
   [schema.v2.json](https://coderabbit.ai/integrations/schema.v2.json) and asserts quiet mode
   (`reviews.auto_review.enabled`, `reviews.high_level_summary`, `reviews.review_status`,
-  `reviews.poem`, `chat.auto_reply` are all `false`).
+  `reviews.poem`, `chat.auto_reply` are all `false`), then calls the SonarCloud scan. It runs once
+  per pull request, when it is opened or marked ready for review; comment `/ci` to run it again.
 - `sync` (push to main, daily, manual): copies `.coderabbit.yaml` into the root of every
   non-archived pyrlyn repository. Own configs that differ, and stray `.coderabbit.yml` /
   `.github/.coderabbit.*`, are deleted by a direct commit to the default branch (if a ruleset
