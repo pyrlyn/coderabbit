@@ -1,4 +1,4 @@
-# coderabbit
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg"><img src="assets/logo.svg" width="32" height="32" align="absmiddle" alt=""></picture> coderabbit</h1>
 
 Central [CodeRabbit](https://coderabbit.ai) configuration for all pyrlyn repositories.
 
