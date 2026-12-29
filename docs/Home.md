@@ -25,3 +25,7 @@ Map of the notes in this vault. The repository root is the vault; notes live in 
 
 - [README](../README.md): the purpose of the repository, the CI jobs and the sync token.
 - [.coderabbit.yaml](../.coderabbit.yaml): the central configuration itself.
+
+## Review notes
+
+- [[2026-12-27-review-notes]]: findings of the Dec 27 review that are not bugs
