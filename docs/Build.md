@@ -24,9 +24,12 @@ The commands the `validate` workflow runs, from the repository root:
 ```bash
 python3 -m pip install --quiet pyyaml==6.0.3 jsonschema==4.25.1
 python3 scripts/validate.py
+python3 -m unittest discover -s tests
 ```
 
-The script needs network access to download CodeRabbit's schema. It prints `OK` and exits with
+`validate.py` reads the schema from `schema/coderabbit.v2.json`. While that file is not in the
+repository, the script downloads the published schema and needs network access; the tests never do.
+[[Usage#Updating the schema]] says how the file is written. The script prints `OK` and exits with
 status 0 when the file passes. See [[Architecture#Validator]] for what it checks.
 
 ## Running the sync
@@ -53,13 +56,13 @@ and Metadata read. A classic token needs the `repo` scope.
 
 | Workflow | Triggers | Job |
 | --- | --- | --- |
-| [validate](../.github/workflows/validate.yml) | Push to `main`, pull request to `main` (once), manual | Installs the two Python packages and runs `scripts/validate.py`. Timeout 10 minutes. |
+| [validate](../.github/workflows/validate.yml) | Push to `main`, pull request to `main` (once), manual | Installs the two Python packages, runs `scripts/validate.py` and the tests. Timeout 10 minutes. |
 | [sync](../.github/workflows/sync.yml) | Push to `main` touching `.coderabbit.yaml`, `scripts/sync.py` or the workflow; daily at 04:41 UTC; manual | Runs `scripts/sync.py`. Timeout 20 minutes. |
 | [SonarCloud](../.github/workflows/sonarcloud.yml) | Called by `validate` after its check passed, except for forks and Dependabot; manual | Static analysis of the Python utilities and workflow/configuration YAML; uses the organization's `SONAR_TOKEN`. |
 
 A pull request starts `validate` once, when it is opened or marked ready for review. Drafts and
 later pushes start nothing; comment `/ci` on the pull request to run it for the last commit.
 
-No test coverage report is supplied because there are no unit tests for the scripts. The
+`scripts/validate.py` has unit tests; `scripts/sync.py` has none. No coverage report is supplied. The
 SonarCloud project uses CI-based analysis (Automatic Analysis must be disabled). Fork PRs
 do not receive the token; the `validate` job runs before the scan and does not depend on it.

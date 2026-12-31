@@ -33,8 +33,10 @@ what it sets.
 [scripts/validate.py](../scripts/validate.py) loads `.coderabbit.yaml` and reports every problem
 as a GitHub Actions error annotation. It exits with status 1 when it finds any.
 
-- **Schema.** It downloads `https://coderabbit.ai/integrations/schema.v2.json` and validates the
-  file against it with `jsonschema` (Draft 7).
+- **Schema.** It validates the file with `jsonschema` (Draft 7) against the stored schema,
+  `schema/coderabbit.v2.json`. While the repository holds none, it downloads
+  `https://coderabbit.ai/integrations/schema.v2.json`. `--update-schema` stores the published one;
+  see [[Usage#Updating the schema]].
 - **Quiet mode.** It requires these keys to be exactly `false`:
   `reviews.auto_review.enabled`, `reviews.high_level_summary`, `reviews.review_status`,
   `reviews.poem` and `chat.auto_reply`. A missing key fails the check.
@@ -46,6 +48,8 @@ The `validate` workflow runs it on pushes to `main`, pull requests to `main` and
 [scripts/sync.py](../scripts/sync.py) uses the GitHub REST API with the token in `GH_TOKEN`, and
 the `gh` CLI to enable auto-merge. It reads the central file once, then goes through the
 organization's repositories.
+
+The workflow is disabled at the moment; see [[Overview#Current state]].
 
 **Which repositories.** All repositories of the organization (`ORG`, default `pyrlyn`) that are
 not archived, except this repository and the names in `EXCLUDE` (currently `rtok-net`).

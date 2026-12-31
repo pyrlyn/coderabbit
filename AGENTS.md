@@ -17,13 +17,15 @@ If an AGENTS.md or CLAUDE.md exists higher in the tree, follow it too; on confli
 The central CodeRabbit configuration for the pyrlyn organization. CodeRabbit reads
 `.coderabbit.yaml` from this repository for every pyrlyn repository that has none of its own.
 The `validate` workflow checks the file against CodeRabbit's schema and the quiet-mode settings.
-The `sync` workflow copies the file into every non-archived pyrlyn repository except `rtok-net`.
+The `sync` workflow copies the file into every non-archived pyrlyn repository except `rtok-net`;
+it is disabled at the moment.
 
 | Path | Role |
 | --- | --- |
 | `.coderabbit.yaml` | The central configuration |
 | `scripts/validate.py` | Schema and quiet-mode check |
 | `scripts/sync.py` | Copies the configuration into the organization's repositories |
+| `tests/` | Tests of `validate.py` |
 | `.github/workflows/` | The `validate` and `sync` workflows |
 
 ## Documentation
