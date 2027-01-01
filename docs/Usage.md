@@ -7,6 +7,10 @@ tags:
 
 # Usage
 
+> [!note]
+> The `sync` workflow is disabled at the moment, so step 4 below and the notes about copies in other
+> repositories do not happen now. See [[Overview#Current state]].
+
 ## Changing shared CodeRabbit behaviour
 
 1. Edit [.coderabbit.yaml](../.coderabbit.yaml) in this repository. [[Configuration]] lists the
@@ -16,6 +20,15 @@ tags:
 4. After the merge, the `sync` workflow opens a pull request titled
    `chore: sync central CodeRabbit config` in every repository whose copy differs, with squash
    auto-merge.
+
+## Updating the schema
+
+CodeRabbit publishes the schema that the validator checks against without a version. To take the
+newest one, on a branch:
+
+1. Run `python3 scripts/validate.py --update-schema`. It writes `schema/coderabbit.v2.json`.
+2. Run `python3 scripts/validate.py`. If it fails, change `.coderabbit.yaml` in the same branch.
+3. Open a pull request; the diff shows what CodeRabbit changed.
 
 ## In the other repositories
 

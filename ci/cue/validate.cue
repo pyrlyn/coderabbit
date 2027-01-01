@@ -38,6 +38,8 @@ workflows: validate: {
 				run: "python3 -m pip install --quiet pyyaml==6.0.3 jsonschema==4.25.1"
 			}, {
 				run: "python3 scripts/validate.py"
+			}, {
+				run: "python3 -m unittest discover -s tests"
 			}]
 		}
 		sonar: {

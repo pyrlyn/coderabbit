@@ -14,9 +14,9 @@ that has no `.coderabbit.yaml` of its own; this is CodeRabbit's
 CodeRabbit GitHub App must have access to this repository for that to work.
 
 A `.coderabbit.yaml` in a repository replaces the central one entirely. To keep every repository
-on the same settings, a workflow here also copies the central file into each repository and
-removes configurations that differ. Shared CodeRabbit behaviour is therefore changed in one
-place, through a pull request to this repository.
+on the same settings, a workflow here can also copy the central file into each repository and
+remove configurations that differ; it is switched off, see [[#Current state]]. Shared CodeRabbit
+behaviour is therefore changed in one place, through a pull request to this repository.
 
 ## What is in the repository
 
@@ -25,6 +25,7 @@ place, through a pull request to this repository.
 | [.coderabbit.yaml](../.coderabbit.yaml) | The central configuration. See [[Configuration]]. |
 | [scripts/validate.py](../scripts/validate.py) | Checks the configuration against CodeRabbit's schema and the quiet-mode settings. |
 | [scripts/sync.py](../scripts/sync.py) | Copies the configuration into the organization's repositories. |
+| [tests/](../tests) | Tests of the validator. |
 | [.github/workflows/](../.github/workflows) | The `validate` and `sync` workflows that run the two scripts. |
 | `renovate.json` | Extends the organization's shared Renovate preset. |
 
@@ -35,11 +36,15 @@ place, through a pull request to this repository.
 - The configuration keeps CodeRabbit quiet: reviews are on demand, and summary, status, poem and
   similar comments are switched off.
 - Validation runs on every push to `main` and every pull request to `main`.
-- The sync runs when the configuration, the sync script or the sync workflow changes on `main`,
-  once a day, and on manual dispatch.
+- **The sync is not running.** The `sync` workflow was disabled by hand after its last three runs
+  failed (October 25 and 26 and November 23, 2026). A change here still applies to every repository
+  without a `.coderabbit.yaml` of its own, because CodeRabbit reads the central file directly. A
+  repository that has a copy keeps it as it is, even when it is older or different.
+- When it is enabled, the sync runs when the configuration, the sync script or the sync workflow
+  changes on `main`, once a day, and on manual dispatch.
 - The sync skips this repository itself, archived repositories and the repository `rtok-net`.
 
 ## Related projects
 
-Every non-archived pyrlyn repository except `rtok-net` receives a copy of `.coderabbit.yaml` from
-here. The copy is not meant to be edited in those repositories; see [[Usage]].
+While the sync is on, every non-archived pyrlyn repository except `rtok-net` receives a copy of
+`.coderabbit.yaml` from here. The copy is not meant to be edited in those repositories; see [[Usage]].

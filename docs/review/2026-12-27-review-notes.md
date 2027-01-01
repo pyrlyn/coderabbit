@@ -15,6 +15,8 @@ maintenance remarks.
 `scripts/__pycache__/sync.cpython-312.pyc` is tracked, and `.gitignore` has no `__pycache__/`
 entry. Suggestion: delete the file and ignore `__pycache__/`.
 
+Fixed: the file is deleted and `__pycache__/` is ignored (issue #20).
+
 ## The README and the sync disagree about repository copies
 
 `README.md` says that repositories should not keep their own `.coderabbit.yaml`, because the
@@ -49,6 +51,9 @@ repository. There is no dry-run mode, so the effect of a change to `.coderabbit.
 `scripts/validate.py:10` downloads `schema.v2.json` on every run. A change on CodeRabbit's side
 can turn CI red with no change here, and a run without network fails. Suggestion: vendor the
 schema in the repository and let Renovate or a scheduled job propose updates.
+
+Partly fixed (issue #20): the validator prefers a stored schema and can store the published one. The
+file itself is not in the repository yet.
 
 ## No tests for the sync
 
