@@ -57,11 +57,20 @@ and Metadata read. A classic token needs the `repo` scope.
 | --- | --- | --- |
 | [validate](../.github/workflows/validate.yml) | Push to `main`, pull request to `main` (once), manual | Installs the two Python packages, runs `scripts/validate.py` and the tests. Timeout 10 minutes. |
 | [sync](../.github/workflows/sync.yml) | Push to `main` touching `.coderabbit.yaml`, `scripts/sync.py` or the workflow; daily at 04:41 UTC; manual | Runs `scripts/sync.py` as a dry run; a manual run with `dry_run` switched off applies the changes. Timeout 20 minutes. |
-| [SonarCloud](../.github/workflows/sonarcloud.yml) | Called by `validate` after its check passed, except for forks and Dependabot; manual | Static analysis of the Python utilities and workflow/configuration YAML; uses the organization's `SONAR_TOKEN`. |
+| [SonarCloud](../.github/workflows/sonarcloud.yml) | Called by `validate` after its check passed, except for forks and Dependabot; manual | Runs the tests with coverage, then static analysis of the Python utilities and workflow/configuration YAML; uses the organization's `SONAR_TOKEN`. |
 
 A pull request starts `validate` once, when it is opened or marked ready for review. Drafts and
 later pushes start nothing; comment `/ci` on the pull request to run it for the last commit.
 
-`scripts/validate.py` and `scripts/sync.py` have unit tests that need no network. No coverage report is supplied. The
-SonarCloud project uses CI-based analysis (Automatic Analysis must be disabled). Fork PRs
+`scripts/validate.py` and `scripts/sync.py` have unit tests that need no network. The SonarCloud
+workflow runs the tests under `coverage` 7.10.6 ([.coveragerc](../.coveragerc)) and passes the
+report to the scan. To see the same numbers locally:
+
+```bash
+python3 -m pip install --quiet coverage==7.10.6
+python3 -m coverage run -m unittest discover -s tests
+python3 -m coverage report --show-missing
+```
+
+The SonarCloud project uses CI-based analysis (Automatic Analysis must be disabled). Fork PRs
 do not receive the token; the `validate` job runs before the scan and does not depend on it.
