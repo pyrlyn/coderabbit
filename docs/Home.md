@@ -20,6 +20,7 @@ Map of the notes in this vault. The repository root is the vault; notes live in 
 
 - [[Usage]]: changing the shared configuration and what happens in the other repositories.
 - [[Build]]: tools, running the validation locally and what CI runs.
+- [[remaining-work]]: open tasks by priority.
 
 ## Root files
 
