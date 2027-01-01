@@ -19,11 +19,12 @@ The CodeRabbit GitHub App must have access to this repository.
   `reviews.poem`, `chat.auto_reply` are all `false`), then calls the SonarCloud scan. It runs once
   per pull request, when it is opened or marked ready for review; comment `/ci` to run it again.
 - `sync` (push to main, daily, manual; disabled at the moment): copies `.coderabbit.yaml` into the
-  root of every non-archived pyrlyn repository. Own configs that differ, and stray `.coderabbit.yml` /
+  root of every pyrlyn repository that is neither archived nor a fork. It is a dry run unless
+  started by hand with `dry_run` switched off. Own configs that differ, and stray `.coderabbit.yml` /
   `.github/.coderabbit.*`, are deleted by a direct commit to the default branch (if a ruleset
   blocks it, the deletion goes into the PR; rulesets are never bypassed). The central file is
   added via a PR from `chore/sync-coderabbit-config` with squash auto-merge. Identical repos
-  are skipped.
+  are skipped, and repositories the token cannot reach are reported without failing the run.
 
 ### Token
 

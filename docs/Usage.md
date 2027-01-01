@@ -17,9 +17,10 @@ tags:
    current values.
 2. Run the validation locally if you can; see [[Build#Validating the configuration]].
 3. Open a pull request to `main`. The `validate` workflow checks the file.
-4. After the merge, the `sync` workflow opens a pull request titled
-   `chore: sync central CodeRabbit config` in every repository whose copy differs, with squash
-   auto-merge.
+4. After the merge, the `sync` workflow prints what it would change in the other repositories.
+   Read that plan, then start the workflow by hand with `dry_run` switched off. It opens a pull
+   request titled `chore: sync central CodeRabbit config` in every repository whose copy differs,
+   with squash auto-merge.
 
 ## Updating the schema
 
@@ -33,15 +34,15 @@ newest one, on a branch:
 ## In the other repositories
 
 - Do not edit `.coderabbit.yaml` there. A copy that differs from the central file is deleted from
-  the default branch by the next sync and replaced through a sync pull request.
+  the default branch by the next applied sync and replaced through a sync pull request.
 - The variants `.coderabbit.yml`, `.github/.coderabbit.yaml` and `.github/.coderabbit.yml` are
   deleted as well.
 - A new repository needs no setup: CodeRabbit uses the central file when a repository has none,
-  and the next sync adds the copy.
+  and the next applied sync adds the copy.
 
 ## Keeping a repository out of the sync
 
-Archived repositories are skipped. Any other repository is skipped only when its name is in the
+Archived repositories and forks are skipped. Any other repository is skipped only when its name is in the
 `EXCLUDE` set in [scripts/sync.py](../scripts/sync.py), which currently holds `rtok-net`.
 
 See [[Architecture#Sync script]] for the exact steps.
