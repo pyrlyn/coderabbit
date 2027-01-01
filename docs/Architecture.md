@@ -51,34 +51,45 @@ organization's repositories.
 
 The workflow is disabled at the moment; see [[Overview#Current state]].
 
+**Dry run.** Without `--apply` the script reads, prints what it would do and writes nothing;
+`--dry-run` says the same explicitly. In the workflow only a manual run with the input `dry_run`
+switched off passes `--apply`.
+
 **Which repositories.** All repositories of the organization (`ORG`, default `pyrlyn`) that are
-not archived, except this repository and the names in `EXCLUDE` (currently `rtok-net`).
+neither archived nor a fork, except this repository and the names in `EXCLUDE` (currently
+`rtok-net`).
 
 **Per repository:**
 
-1. If the repository's `.coderabbit.yaml` differs from the central one, and for each stray
+1. Read the default branch, the configurations on it and the open sync pull request. If GitHub
+   answers 403 or 404, or the repository is empty, report the repository as not reachable and go on
+   with the next one; nothing has been written to it.
+2. If the central file is present and identical and there is no stray variant, the repository is up
+   to date and is skipped. If a sync pull request is open and its branch already holds the central
+   file and no stray variant, it is left alone and only waits for its merge.
+3. In a dry run, print the deletions and the pull request that would follow, and stop here.
+4. If the repository's `.coderabbit.yaml` differs from the central one, and for each stray
    variant that exists (`.coderabbit.yml`, `.github/.coderabbit.yaml`,
    `.github/.coderabbit.yml`), delete the file with a direct commit to the default branch.
-2. If a deletion is refused, for example by a ruleset, record it and carry the deletion into the
+   If a deletion is refused, for example by a ruleset, record it and carry the deletion into the
    pull request instead. Rulesets are not bypassed.
-3. If the central file is now present and identical and nothing is pending, the repository is up
-   to date and is skipped.
-4. Otherwise point the branch `chore/sync-coderabbit-config` at the head of the default branch
-   (creating it, or force-moving it if it exists), apply the pending deletions and write the
-   central `.coderabbit.yaml` on that branch.
-5. If a pull request from that branch is still open, the script reports it as updated. If not,
+5. If the central file is missing or a deletion is pending, point the branch
+   `chore/sync-coderabbit-config` at the head of the default branch (creating it, or force-moving it
+   if it exists), apply the pending deletions and write the central `.coderabbit.yaml` on it.
+6. If a pull request from that branch is still open, the script reports it as updated. If not,
    open one titled `chore: sync central CodeRabbit config` and enable squash auto-merge with
    `gh pr merge --auto --squash`. When auto-merge cannot be enabled, the reason is logged and the
    pull request stays open.
 
 > [!warning]
-> A sync pull request that is still open at the next run does not survive step 4. Force-moving
-> the branch to the head of the default branch leaves the pull request with no commits, and
-> GitHub closes it; the script then opens a new one. A repository whose sync pull request is not
-> merged therefore gets a fresh pull request on every run.
+> An open sync pull request that is out of date does not survive step 5. Force-moving the branch to
+> the head of the default branch leaves the pull request with no commits, and GitHub closes it; the
+> script then opens a new one.
 
-**Failure handling.** An error in one repository is printed as an error annotation and the run
-continues with the next repository. The script exits with status 1 if any repository failed.
+**Failure handling.** A repository that is not reachable is printed as a warning and does not fail
+the run, unless none can be reached: then the token is the likely cause. Any other error, a rate
+limit included, is printed as an error annotation and the run continues with the next repository.
+The script exits with status 1 if any repository failed. The last line counts all three.
 
 The `sync` workflow runs it on pushes to `main` that touch `.coderabbit.yaml`, `scripts/sync.py`
 or the workflow file, daily by schedule, and on manual dispatch. Runs do not overlap: the workflow

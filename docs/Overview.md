@@ -25,7 +25,7 @@ behaviour is therefore changed in one place, through a pull request to this repo
 | [.coderabbit.yaml](../.coderabbit.yaml) | The central configuration. See [[Configuration]]. |
 | [scripts/validate.py](../scripts/validate.py) | Checks the configuration against CodeRabbit's schema and the quiet-mode settings. |
 | [scripts/sync.py](../scripts/sync.py) | Copies the configuration into the organization's repositories. |
-| [tests/](../tests) | Tests of the validator. |
+| [tests/](../tests) | Tests of the validator and the sync. |
 | [.github/workflows/](../.github/workflows) | The `validate` and `sync` workflows that run the two scripts. |
 | `renovate.json` | Extends the organization's shared Renovate preset. |
 
@@ -41,10 +41,12 @@ behaviour is therefore changed in one place, through a pull request to this repo
   without a `.coderabbit.yaml` of its own, because CodeRabbit reads the central file directly. A
   repository that has a copy keeps it as it is, even when it is older or different.
 - When it is enabled, the sync runs when the configuration, the sync script or the sync workflow
-  changes on `main`, once a day, and on manual dispatch.
-- The sync skips this repository itself, archived repositories and the repository `rtok-net`.
+  changes on `main`, once a day, and on manual dispatch. Only a manual run with `dry_run` switched
+  off writes; the others print what would change.
+- The sync skips this repository itself, archived repositories, forks and the repository `rtok-net`.
 
 ## Related projects
 
-While the sync is on, every non-archived pyrlyn repository except `rtok-net` receives a copy of
+When the sync is applied, every pyrlyn repository that is neither archived nor a fork, except
+`rtok-net`, receives a copy of
 `.coderabbit.yaml` from here. The copy is not meant to be edited in those repositories; see [[Usage]].

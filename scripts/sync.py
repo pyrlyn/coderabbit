@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Sync the central .coderabbit.yaml into every non-archived pyrlyn repository.
+"""Sync the central .coderabbit.yaml into the pyrlyn repositories, except archived ones and forks.
+
+Without --apply it is a dry run: it reads, prints what it would do and writes nothing.
 
 For each repository: own .coderabbit.yaml that differs from central, and stray variants
 (.coderabbit.yml, .github/.coderabbit.yaml, .github/.coderabbit.yml), are deleted by a direct
 commit to the default branch. If a ruleset blocks that, the deletion goes into the sync PR
 (no bypass). The central file is then added via PR chore/sync-coderabbit-config with squash
-auto-merge. Identical repos are skipped.
+auto-merge. Identical repos are skipped, and so are repositories the token cannot reach.
 """
+import argparse
 import base64
 import json
 import os
@@ -17,7 +20,6 @@ import urllib.request
 
 ORG = os.environ.get("ORG", "pyrlyn")
 SELF = os.environ.get("GITHUB_REPOSITORY", f"{ORG}/coderabbit").split("/")[1]
-TOKEN = os.environ["GH_TOKEN"]
 # Repositories the sync must never touch.
 EXCLUDE = {"rtok-net"}
 BRANCH = "chore/sync-coderabbit-config"
@@ -27,11 +29,23 @@ TITLE = "chore: sync central CodeRabbit config"
 BODY = f"Synced automatically from {ORG}/{SELF} (scripts/sync.py). Do not edit `{TARGET}` here."
 
 
+class ApiError(RuntimeError):
+    def __init__(self, method, path, code, message):
+        super().__init__(f"{method} {path}: {code} {message}")
+        self.code = code
+        self.limited = "rate limit" in message.lower()
+
+
+class Unreachable(Exception):
+    """The token may not do this in the repository; nothing was written there."""
+
+
 def api(method, path, body=None, ok404=False):
     req = urllib.request.Request(
         f"https://api.github.com{path}", method=method,
         data=json.dumps(body).encode() if body is not None else None,
-        headers={"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github+json",
+        headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                 "Accept": "application/vnd.github+json",
                  "X-GitHub-Api-Version": "2022-11-28"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
@@ -40,7 +54,7 @@ def api(method, path, body=None, ok404=False):
     except urllib.error.HTTPError as e:
         if ok404 and e.code == 404:
             return None
-        raise RuntimeError(f"{method} {path}: {e.code} {e.read().decode()[:300]}") from e
+        raise ApiError(method, path, e.code, e.read().decode(errors="replace")[:300]) from e
 
 
 def repos():
@@ -49,7 +63,7 @@ def repos():
         batch = api("GET", f"/orgs/{ORG}/repos?type=all&per_page=100&page={page}")
         if not batch:
             return
-        yield from (r for r in batch if not r["archived"] and r["name"] != SELF
+        yield from (r for r in batch if not r["archived"] and not r["fork"] and r["name"] != SELF
                     and r["name"] not in EXCLUDE)
         page += 1
 
@@ -58,48 +72,84 @@ def get_file(repo, path, ref):
     return api("GET", f"/repos/{ORG}/{repo}/contents/{path}?ref={ref}", ok404=True)
 
 
+def is_central(file, content):
+    return bool(file) and base64.b64decode(file["content"]) == content
+
+
+def delete(repo, branch, path, sha):
+    api("DELETE", f"/repos/{ORG}/{repo}/contents/{path}",
+        {"message": f"chore: drop {path} (central CodeRabbit config)", "branch": branch,
+         "sha": sha})
+
+
 def delete_direct(repo, default, path, sha):
     """Delete a config directly on the default branch; None on success, reason if blocked."""
     try:
-        api("DELETE", f"/repos/{ORG}/{repo}/contents/{path}",
-            {"message": f"chore: drop {path} (central CodeRabbit config)", "branch": default,
-             "sha": sha})
+        delete(repo, default, path, sha)
         return None
-    except RuntimeError as e:
+    except ApiError as e:
+        if e.limited or e.code not in (403, 409, 422):
+            raise
         return str(e)
 
 
-def sync(repo, default, content):
+def look(repo, default, content):
+    """Everything the sync needs to know, read before the first write.
+
+    Returns the configs to delete as (path, sha), whether the central file is missing, the head of
+    the default branch and the open sync PR.
+    """
+    try:
+        head = api("GET", f"/repos/{ORG}/{repo}/git/ref/heads/{default}")["object"]["sha"]
+        cur = get_file(repo, TARGET, default)
+        central = is_central(cur, content)
+        drop = [(TARGET, cur["sha"])] if cur and not central else []
+        drop += [(p, f["sha"]) for p in STRAY if (f := get_file(repo, p, default))]
+        pulls = api("GET", f"/repos/{ORG}/{repo}/pulls?state=open&head={ORG}:{BRANCH}")
+    except ApiError as e:
+        if e.code == 409:
+            raise Unreachable("the repository is empty") from e
+        if e.limited or e.code not in (403, 404):
+            raise
+        raise Unreachable(str(e)) from e
+    return drop, not central, head, pulls[0] if pulls else None
+
+
+def sync(repo, default, content, apply):
+    drop, missing, head, pull = look(repo, default, content)
+    if not drop and not missing:
+        return "QUIET up to date"
+    if pull and is_central(get_file(repo, TARGET, BRANCH), content) \
+            and not any(get_file(repo, p, BRANCH) for p in STRAY):
+        # Moving the branch again would close the PR and open the same one anew.
+        return f"QUIET-PR waits for its merge {pull['html_url']}"
+    if not apply:
+        plan = [f"WOULD-DELETE {path} on {default}" for path, _ in drop]
+        return "; ".join(plan + [f"WOULD-UPDATE {pull['html_url']}" if pull else "WOULD-OPEN a PR"])
+
     log = []
-    cur = get_file(repo, TARGET, default)
     # 1) Own configs that differ from central, and stray variants: direct delete on default.
     pending = []  # deletions that were blocked and go into the PR instead
-    targets = [(TARGET, cur)] if cur and base64.b64decode(cur["content"]) != content else []
-    targets += [(p, f) for p in STRAY if (f := get_file(repo, p, default))]
-    for path, f in targets:
-        reason = delete_direct(repo, default, path, f["sha"])
+    for path, sha in drop:
+        reason = delete_direct(repo, default, path, sha)
         if reason:
             log.append(f"DIRECT-DELETE-BLOCKED {path}: {reason}")
             pending.append(path)
         else:
             log.append(f"DELETED-DIRECT {path}")
-    cur = get_file(repo, TARGET, default)
-    need_put = not cur or base64.b64decode(cur["content"]) != content
-    if not need_put and not pending:
-        return "; ".join(log + ["QUIET up to date"])
+    if len(pending) < len(drop):
+        head = api("GET", f"/repos/{ORG}/{repo}/git/ref/heads/{default}")["object"]["sha"]
+        if not missing and not pending:
+            return "; ".join(log + ["QUIET up to date"])
     # 2) Central quiet config (plus blocked deletions) via PR with auto-merge.
-    sha = api("GET", f"/repos/{ORG}/{repo}/git/ref/heads/{default}")["object"]["sha"]
     if api("GET", f"/repos/{ORG}/{repo}/git/ref/heads/{BRANCH}", ok404=True):
-        api("PATCH", f"/repos/{ORG}/{repo}/git/refs/heads/{BRANCH}", {"sha": sha, "force": True})
+        api("PATCH", f"/repos/{ORG}/{repo}/git/refs/heads/{BRANCH}", {"sha": head, "force": True})
     else:
-        api("POST", f"/repos/{ORG}/{repo}/git/refs", {"ref": f"refs/heads/{BRANCH}", "sha": sha})
+        api("POST", f"/repos/{ORG}/{repo}/git/refs", {"ref": f"refs/heads/{BRANCH}", "sha": head})
     for path in pending:
         if path == TARGET:
             continue  # overwritten below
-        f = get_file(repo, path, BRANCH)
-        api("DELETE", f"/repos/{ORG}/{repo}/contents/{path}",
-            {"message": f"chore: drop {path} (central CodeRabbit config)", "branch": BRANCH,
-             "sha": f["sha"]})
+        delete(repo, BRANCH, path, get_file(repo, path, BRANCH)["sha"])
     f = get_file(repo, TARGET, BRANCH)
     body = {"message": TITLE, "branch": BRANCH, "content": base64.b64encode(content).decode()}
     if f:
@@ -116,16 +166,30 @@ def sync(repo, default, content):
     return "; ".join(log + [f"QUIET-PR opened {pr['html_url']}{note}"])
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Sync .coderabbit.yaml into the repositories.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="print what would happen; the default")
+    mode.add_argument("--apply", action="store_true", help="delete, commit and open pull requests")
+    apply = parser.parse_args(argv).apply
     with open(TARGET, "rb") as f:
         content = f.read()
-    failed = False
+    failed = unreachable = done = 0
+    print("Applying." if apply else "Dry run: nothing is written. Use --apply to write.")
     for r in repos():
         try:
-            print(f"{r['name']}: {sync(r['name'], r['default_branch'], content)}")
+            print(f"{r['name']}: {sync(r['name'], r['default_branch'], content, apply)}")
+            done += 1
+        except Unreachable as e:
+            unreachable += 1
+            print(f"::warning::{r['name']}: NOT-REACHABLE {e}")
         except Exception as e:  # keep going, report at the end
-            failed = True
+            failed += 1
             print(f"::error::{r['name']}: {e}")
+    print(f"{done} done, {unreachable} not reachable, {failed} failed")
+    if unreachable and not done and not failed:
+        print("::error::No repository could be reached; check the token.")
+        return 1
     return 1 if failed else 0
 
 

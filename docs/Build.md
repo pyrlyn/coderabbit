@@ -35,17 +35,16 @@ status 0 when the file passes. See [[Architecture#Validator]] for what it checks
 ## Running the sync
 
 > [!warning]
-> `scripts/sync.py` writes to every repository of the organization: it deletes files on default
-> branches and opens pull requests. It is meant to run in the `sync` workflow.
-
-The workflow runs:
+> With `--apply`, `scripts/sync.py` writes to every repository of the organization: it deletes files
+> on default branches and opens pull requests. Read a dry run first.
 
 ```bash
-python3 scripts/sync.py
+python3 scripts/sync.py            # dry run: prints what would happen, writes nothing
+python3 scripts/sync.py --apply    # does it
 ```
 
-with `GH_TOKEN` set from the secret `CODERABBIT_SYNC_TOKEN`. The script also reads `ORG`
-(default `pyrlyn`) and `GITHUB_REPOSITORY`, which tells it the name of this repository so that it
+The workflow runs it with `GH_TOKEN` set from the secret `CODERABBIT_SYNC_TOKEN`. The script also
+reads `ORG` (default `pyrlyn`) and `GITHUB_REPOSITORY`, which tells it the name of this repository so that it
 skips itself.
 
 The README describes the token: a fine-grained personal access token or GitHub App token on the
@@ -57,12 +56,12 @@ and Metadata read. A classic token needs the `repo` scope.
 | Workflow | Triggers | Job |
 | --- | --- | --- |
 | [validate](../.github/workflows/validate.yml) | Push to `main`, pull request to `main` (once), manual | Installs the two Python packages, runs `scripts/validate.py` and the tests. Timeout 10 minutes. |
-| [sync](../.github/workflows/sync.yml) | Push to `main` touching `.coderabbit.yaml`, `scripts/sync.py` or the workflow; daily at 04:41 UTC; manual | Runs `scripts/sync.py`. Timeout 20 minutes. |
+| [sync](../.github/workflows/sync.yml) | Push to `main` touching `.coderabbit.yaml`, `scripts/sync.py` or the workflow; daily at 04:41 UTC; manual | Runs `scripts/sync.py` as a dry run; a manual run with `dry_run` switched off applies the changes. Timeout 20 minutes. |
 | [SonarCloud](../.github/workflows/sonarcloud.yml) | Called by `validate` after its check passed, except for forks and Dependabot; manual | Static analysis of the Python utilities and workflow/configuration YAML; uses the organization's `SONAR_TOKEN`. |
 
 A pull request starts `validate` once, when it is opened or marked ready for review. Drafts and
 later pushes start nothing; comment `/ci` on the pull request to run it for the last commit.
 
-`scripts/validate.py` has unit tests; `scripts/sync.py` has none. No coverage report is supplied. The
+`scripts/validate.py` and `scripts/sync.py` have unit tests that need no network. No coverage report is supplied. The
 SonarCloud project uses CI-based analysis (Automatic Analysis must be disabled). Fork PRs
 do not receive the token; the `validate` job runs before the scan and does not depend on it.
